@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SNPR — NFT Sniper Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;600;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:        #080b0f;
+    --surface:   #0d1117;
+    --border:    #1a2030;
+    --border2:   #243048;
+    --text:      #c9d4e8;
+    --muted:     #4a5878;
+    --accent:    #00d4ff;
+    --accent2:   #0099bb;
+    --green:     #00ff88;
+    --green2:    #00cc6a;
+    --red:       #ff3355;
+    --yellow:    #ffcc00;
+    --hot:       #ff4422;
+    --good:      #ffaa00;
+    --standard:  #00cc88;
+    --font-mono: 'JetBrains Mono', monospace;
+    --font-disp: 'Syne', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Scanline overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 1000;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .logo {
+    font-family: var(--font-disp);
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    color: #fff;
+  }
+  .logo span { color: var(--accent); }
+
+  .status-bar {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--muted);
+    display: inline-block;
+    margin-right: 6px;
+    transition: background 0.3s;
+  }
+  .status-dot.live { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse 2s infinite; }
+  .status-dot.error { background: var(--red); }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .mode-badge {
+    padding: 3px 10px;
+    border-radius: 3px;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .mode-badge.test { background: rgba(255,204,0,0.12); color: var(--yellow); border: 1px solid rgba(255,204,0,0.3); }
+  .mode-badge.live { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.3); }
+
+  /* ── Layout ── */
+  .layout {
+    display: grid;
+    grid-template-columns: 1fr 360px;
+    grid-template-rows: auto 1fr;
+    gap: 1px;
+    min-height: calc(100vh - 61px);
+    background: var(--border);
+  }
+
+  .main-col {
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .side-col {
+    background: var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  /* ── Stat strip ── */
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: var(--border);
+    gap: 1px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-family: var(--font-disp);
+    font-size: 26px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1;
+    transition: color 0.3s;
+  }
+
+  .stat-sub {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  .stat-value.positive { color: var(--green); }
+  .stat-value.warning  { color: var(--yellow); }
+
+  /* ── Panels ── */
+  .panel {
+    background: var(--surface);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .panel-header .count {
+    background: var(--border);
+    padding: 2px 8px;
+    border-radius: 10px;
+    color: var(--accent);
+    font-size: 10px;
+  }
+
+  /* ── Live feed ── */
+  .feed {
+    flex: 1;
+    overflow-y: auto;
+    max-height: 420px;
+  }
+
+  .feed::-webkit-scrollbar { width: 4px; }
+  .feed::-webkit-scrollbar-track { background: transparent; }
+  .feed::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+  .feed-item {
+    display: grid;
+    grid-template-columns: 80px 1fr auto;
+    gap: 12px;
+    align-items: center;
+    padding: 11px 20px;
+    border-bottom: 1px solid var(--border);
+    animation: fadeIn 0.3s ease;
+    cursor: default;
+    transition: background 0.15s;
+  }
+  .feed-item:hover { background: rgba(255,255,255,0.02); }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: none; }
+  }
+
+  .feed-type {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    text-align: center;
+  }
+  .feed-type.hot      { background: rgba(255,68,34,0.15); color: var(--hot); border: 1px solid rgba(255,68,34,0.3); }
+  .feed-type.good     { background: rgba(255,170,0,0.15); color: var(--good); border: 1px solid rgba(255,170,0,0.3); }
+  .feed-type.standard { background: rgba(0,204,136,0.1); color: var(--standard); border: 1px solid rgba(0,204,136,0.25); }
+  .feed-type.success  { background: rgba(0,255,136,0.1); color: var(--green); border: 1px solid rgba(0,255,136,0.25); }
+  .feed-type.failed   { background: rgba(255,51,85,0.1); color: var(--red); border: 1px solid rgba(255,51,85,0.25); }
+  .feed-type.missed   { background: rgba(255,204,0,0.08); color: var(--yellow); border: 1px solid rgba(255,204,0,0.2); }
+  .feed-type.dryrun   { background: rgba(0,212,255,0.08); color: var(--accent); border: 1px solid rgba(0,212,255,0.2); }
+
+  .feed-body { min-width: 0; }
+  .feed-name {
+    font-size: 13px;
+    color: #fff;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .feed-detail {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .feed-detail a { color: var(--accent); text-decoration: none; }
+  .feed-detail a:hover { text-decoration: underline; }
+
+  .feed-meta {
+    text-align: right;
+    flex-shrink: 0;
+  }
+  .feed-price {
+    font-size: 13px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .feed-time { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .empty-feed {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 2;
+  }
+
+  /* ── History table ── */
+  .history-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+  }
+
+  .history-table th {
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+  }
+
+  .history-table td {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .history-table tr:hover td { background: rgba(255,255,255,0.015); }
+
+  .badge-success { color: var(--green); }
+  .badge-fail    { color: var(--red); }
+  .badge-dryrun  { color: var(--accent); }
+
+  .tx-link {
+    color: var(--accent);
+    text-decoration: none;
+    font-size: 11px;
+  }
+  .tx-link:hover { text-decoration: underline; }
+
+  /* ── Side panels ── */
+  .collections-list { overflow-y: auto; flex: 1; max-height: 300px; }
+
+  .collection-row {
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+  }
+  .collection-row:hover { background: rgba(255,255,255,0.02); }
+
+  .col-name {
+    font-size: 13px;
+    color: #fff;
+    font-weight: 600;
+  }
+  .col-filters {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .col-tag {
+    background: var(--border);
+    padding: 2px 7px;
+    border-radius: 3px;
+    font-size: 10px;
+    color: var(--accent);
+  }
+
+  /* ── Relay stats ── */
+  .relay-row {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 90px 1fr auto;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .relay-name {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--accent);
+  }
+
+  .relay-bar-wrap { background: var(--border); border-radius: 2px; height: 4px; }
+  .relay-bar { height: 4px; border-radius: 2px; background: var(--accent); transition: width 0.6s ease; }
+
+  .relay-wins {
+    font-size: 11px;
+    color: var(--text);
+    white-space: nowrap;
+  }
+
+  /* ── Scrollable table container ── */
+  .table-wrap {
+    overflow-y: auto;
+    max-height: 320px;
+    flex: 1;
+  }
+  .table-wrap::-webkit-scrollbar { width: 4px; }
+  .table-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">SN<span>PR</span></div>
+  <div class="status-bar">
+    <span id="conn-status"><span class="status-dot" id="conn-dot"></span><span id="conn-text">Connecting...</span></span>
+    <span id="mode-badge" class="mode-badge"></span>
+    <span id="relay-strategy" style="color:var(--muted)"></span>
+    <span id="last-update" style="color:var(--muted)"></span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- Main column -->
+  <div class="main-col">
+
+    <!-- Stat strip -->
+    <div class="stat-strip" id="stat-strip">
+      <div class="stat-card">
+        <div class="stat-label">Total Snipes</div>
+        <div class="stat-value" id="stat-total">—</div>
+        <div class="stat-sub" id="stat-attempts"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Win Rate</div>
+        <div class="stat-value" id="stat-winrate">—</div>
+        <div class="stat-sub" id="stat-winsub"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">ETH Spent</div>
+        <div class="stat-value" id="stat-eth">—</div>
+        <div class="stat-sub">lifetime</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Today's Alerts</div>
+        <div class="stat-value" id="stat-today">—</div>
+        <div class="stat-sub" id="stat-hot">— hot</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Collections</div>
+        <div class="stat-value" id="stat-cols">—</div>
+        <div class="stat-sub">watching</div>
+      </div>
+    </div>
+
+    <!-- Live feed -->
+    <div class="panel" style="flex:0 0 auto">
+      <div class="panel-header">
+        <span>Live Feed</span>
+        <span class="count" id="feed-count">0</span>
+      </div>
+      <div class="feed" id="feed">
+        <div class="empty-feed">
+          Waiting for listings...<br>
+          <span style="font-size:11px">Start the bot and watch a collection to see live alerts here</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- History table -->
+    <div class="panel" style="flex:1">
+      <div class="panel-header">
+        <span>Snipe History</span>
+        <span class="count" id="history-count">0</span>
+      </div>
+      <div class="table-wrap">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Status</th>
+              <th>Collection</th>
+              <th>Token</th>
+              <th>Price</th>
+              <th>Relay</th>
+              <th>Latency</th>
+              <th>Tx</th>
+              <th>Time</th>
+            </tr>
+          </thead>
+          <tbody id="history-tbody">
+            <tr><td colspan="8" style="text-align:center;padding:30px;color:var(--muted)">No history yet</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Side column -->
+  <div class="side-col">
+
+    <!-- Watched collections -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>Watching</span>
+        <span class="count" id="col-count">0</span>
+      </div>
+      <div class="collections-list" id="collections-list">
+        <div style="padding:20px;color:var(--muted);font-size:12px">No collections yet</div>
+      </div>
+    </div>
+
+    <!-- Relay stats -->
+    <div class="panel">
+      <div class="panel-header">
+        <span>Relay Performance</span>
+      </div>
+      <div id="relay-stats">
+        <div style="padding:20px;color:var(--muted);font-size:12px">No relay data yet</div>
+      </div>
+    </div>
+
+    <!-- Missed snipes -->
+    <div class="panel" style="flex:1">
+      <div class="panel-header">
+        <span>Missed Snipes</span>
+        <span class="count" id="missed-count">0</span>
+      </div>
+      <div class="feed" id="missed-list">
+        <div style="padding:20px;color:var(--muted);font-size:12px">✅ None missed yet</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+const feedItems = [];
+const MAX_FEED = 80;
+let feedCount = 0;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const $ = id => document.getElementById(id);
+const token = new URLSearchParams(location.search).get('token') ?? '';
+const apiBase = token ? `?token=${token}` : '';
+
+function timeAgo(ts) {
+  const s = Math.floor((Date.now() - ts) / 1000);
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s/60)}m ago`;
+  return `${Math.floor(s/3600)}h ago`;
+}
+
+function ethFmt(n) {
+  return n == null ? '—' : parseFloat(n).toFixed(4) + ' Ξ';
+}
+
+// ── Fetch & render stats ──────────────────────────────────────────────────────
+async function loadStats() {
+  try {
+    const r = await fetch('/api/stats' + apiBase);
+    const d = await r.json();
+    const s = d.snipeStats;
+
+    $('stat-total').textContent = s.successes ?? 0;
+    $('stat-total').className = 'stat-value' + (s.successes > 0 ? ' positive' : '');
+    $('stat-attempts').textContent = `${s.total} attempts`;
+
+    const wr = s.total > 0 ? ((s.successes / s.total) * 100).toFixed(0) + '%' : '—';
+    $('stat-winrate').textContent = wr;
+    $('stat-winrate').className = 'stat-value' + (s.successes > 0 ? ' positive' : '');
+    $('stat-winsub').textContent = `${s.successes}/${s.total} snipes`;
+
+    $('stat-eth').textContent = (s.totalEthSpent ?? 0).toFixed(4) + ' Ξ';
+
+    const dig = d.digest;
+    $('stat-today').textContent = dig.opportunities ?? 0;
+    $('stat-hot').textContent = `${dig.hotAlerts ?? 0} hot`;
+
+    $('stat-cols').textContent = d.collectionCount ?? 0;
+
+    // Mode badge
+    const badge = $('mode-badge');
+    badge.textContent = d.testMode ? 'TEST MODE' : 'LIVE';
+    badge.className = 'mode-badge ' + (d.testMode ? 'test' : 'live');
+
+    $('relay-strategy').textContent = `strategy: ${d.relayStrategy}`;
+    $('last-update').textContent = 'updated ' + timeAgo(Date.now());
+  } catch(e) {
+    console.error('Stats load failed:', e);
+  }
+}
+
+// ── Fetch & render history ────────────────────────────────────────────────────
+async function loadHistory() {
+  try {
+    const r = await fetch('/api/history?limit=50' + (token ? `&token=${token}` : ''));
+    const rows = await r.json();
+    $('history-count').textContent = rows.length;
+
+    if (!rows.length) return;
+
+    const tbody = $('history-tbody');
+    tbody.innerHTML = rows.map(row => {
+      const statusClass = row.relay === 'dry_run' ? 'dryrun' : (row.success ? 'success' : 'fail');
+      const statusText = row.relay === 'dry_run' ? 'DRY RUN' : (row.success ? '✓ HIT' : '✗ MISS');
+      const txCell = row.tx_hash
+        ? `<a class="tx-link" href="https://etherscan.io/tx/${row.tx_hash}" target="_blank">${row.tx_hash.slice(0,8)}…</a>`
+        : '—';
+      return `<tr>
+        <td><span class="badge-${statusClass}">${statusText}</span></td>
+        <td>${row.collection_name}</td>
+        <td>#${row.token_id}</td>
+        <td>${ethFmt(row.price_eth)}</td>
+        <td style="color:var(--accent)">${row.relay ?? '—'}</td>
+        <td>${row.latency_ms ? row.latency_ms + 'ms' : '—'}</td>
+        <td>${txCell}</td>
+        <td style="color:var(--muted)">${timeAgo(row.timestamp)}</td>
+      </tr>`;
+    }).join('');
+  } catch(e) { console.error('History load failed:', e); }
+}
+
+// ── Fetch & render collections ────────────────────────────────────────────────
+async function loadCollections() {
+  try {
+    const r = await fetch('/api/collections' + apiBase);
+    const cols = await r.json();
+    $('col-count').textContent = cols.length;
+
+    if (!cols.length) return;
+
+    $('collections-list').innerHTML = cols.map(c => {
+      const tags = [];
+      if (c.maxPriceEth) tags.push(`≤${c.maxPriceEth}Ξ`);
+      if (c.floorDiscountPct) tags.push(`${c.floorDiscountPct}% off floor`);
+      if (c.minRarityRank) tags.push(`top #${c.minRarityRank}`);
+      if (c.traits?.length) tags.push(`${c.traits.length} trait${c.traits.length > 1 ? 's' : ''}`);
+      return `<div class="collection-row">
+        <div class="col-name">${c.name}</div>
+        <div class="col-filters">${tags.map(t => `<span class="col-tag">${t}</span>`).join('')}</div>
+      </div>`;
+    }).join('');
+  } catch(e) { console.error('Collections load failed:', e); }
+}
+
+// ── Fetch & render relay stats ────────────────────────────────────────────────
+async function loadRelayStats() {
+  try {
+    const r = await fetch('/api/relay-stats' + apiBase);
+    const rows = await r.json();
+    if (!rows.length) return;
+
+    const maxWins = Math.max(...rows.map(r => r.wins), 1);
+    $('relay-stats').innerHTML = rows.map(row => {
+      const pct = Math.round((row.wins / maxWins) * 100);
+      return `<div class="relay-row">
+        <div class="relay-name">${row.relay}</div>
+        <div class="relay-bar-wrap"><div class="relay-bar" style="width:${pct}%"></div></div>
+        <div class="relay-wins">${row.wins}W · ${row.avg_latency_ms.toFixed(0)}ms</div>
+      </div>`;
+    }).join('');
+  } catch(e) { console.error('Relay stats failed:', e); }
+}
+
+// ── Fetch & render missed snipes ──────────────────────────────────────────────
+async function loadMissed() {
+  try {
+    const r = await fetch('/api/missed' + apiBase);
+    const rows = await r.json();
+    $('missed-count').textContent = rows.length;
+    if (!rows.length) return;
+
+    const icons = { outbid: '⚡', too_slow: '⏱️', cancelled: '🚫', expired: '⌛' };
+    $('missed-list').innerHTML = rows.map(m => `
+      <div class="feed-item">
+        <span class="feed-type missed">${icons[m.reason] ?? '?'} ${m.reason}</span>
+        <div class="feed-body">
+          <div class="feed-name">${m.listing.collectionName}</div>
+          <div class="feed-detail">#${m.listing.tokenId}</div>
+        </div>
+        <div class="feed-meta">
+          <div class="feed-price">${ethFmt(m.listing.priceEth)}</div>
+          <div class="feed-time">${timeAgo(m.detectedAt)}</div>
+        </div>
+      </div>`).join('');
+  } catch(e) { console.error('Missed load failed:', e); }
+}
+
+// ── Add item to live feed ─────────────────────────────────────────────────────
+function addFeedItem(type, typeLabel, name, tokenId, priceEth, detail, permalink, timestamp) {
+  feedCount++;
+  $('feed-count').textContent = feedCount;
+
+  const feed = $('feed');
+
+  // Remove empty state
+  const empty = feed.querySelector('.empty-feed');
+  if (empty) empty.remove();
+
+  const item = document.createElement('div');
+  item.className = 'feed-item';
+  item.innerHTML = `
+    <span class="feed-type ${type}">${typeLabel}</span>
+    <div class="feed-body">
+      <div class="feed-name">${name} <span style="color:var(--muted)">#${tokenId}</span></div>
+      <div class="feed-detail">${permalink ? `<a href="${permalink}" target="_blank">OpenSea ↗</a>` : ''} ${detail ?? ''}</div>
+    </div>
+    <div class="feed-meta">
+      <div class="feed-price">${ethFmt(priceEth)}</div>
+      <div class="feed-time">${timeAgo(timestamp)}</div>
+    </div>`;
+
+  feed.insertBefore(item, feed.firstChild);
+
+  // Trim feed
+  while (feed.children.length > MAX_FEED) feed.removeChild(feed.lastChild);
+}
+
+// ── SSE ───────────────────────────────────────────────────────────────────────
+function connectSSE() {
+  const dot = $('conn-dot');
+  const text = $('conn-text');
+
+  const url = '/api/stream' + (token ? `?token=${token}` : '');
+  const es = new EventSource(url);
+
+  es.addEventListener('connected', () => {
+    dot.className = 'status-dot live';
+    text.textContent = 'Live';
+  });
+
+  es.addEventListener('target', e => {
+    const d = JSON.parse(e.data);
+    const type = d.priority; // hot / good / standard
+    const label = { hot: '🔴 HOT', good: '🟡 GOOD', standard: '🟢 ALERT' }[type] ?? type;
+    addFeedItem(type, label, d.collection, d.tokenId, d.priceEth,
+      `${d.discountPct?.toFixed(1)}% below max`, d.permalink, d.timestamp);
+    loadStats();
+  });
+
+  es.addEventListener('snipe', e => {
+    const d = JSON.parse(e.data);
+    const type = d.success ? 'success' : 'failed';
+    const label = d.success ? '✓ SNIPED' : '✗ FAILED';
+    const detail = d.success
+      ? `${d.relay} · ${d.latencyMs}ms`
+      : (d.error?.slice(0, 40) ?? 'failed');
+    addFeedItem(type, label, d.collection, d.tokenId, d.priceEth, detail, null, d.timestamp);
+    loadHistory();
+    loadStats();
+  });
+
+  es.addEventListener('missed', e => {
+    const d = JSON.parse(e.data);
+    addFeedItem('missed', '😤 MISSED', d.collection, d.tokenId, d.priceEth, d.reason, null, d.timestamp);
+    loadMissed();
+  });
+
+  es.addEventListener('dryrun', e => {
+    const d = JSON.parse(e.data);
+    const label = d.success ? '🧪 SIM OK' : '🧪 SIM FAIL';
+    addFeedItem('dryrun', label, d.collection, d.tokenId, d.priceEth,
+      d.gasUsed ? `gas: ${parseInt(d.gasUsed).toLocaleString()}` : '', null, d.timestamp);
+  });
+
+  es.onerror = () => {
+    dot.className = 'status-dot error';
+    text.textContent = 'Reconnecting...';
+    setTimeout(connectSSE, 4000);
+    es.close();
+  };
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+async function init() {
+  await Promise.all([
+    loadStats(),
+    loadHistory(),
+    loadCollections(),
+    loadRelayStats(),
+    loadMissed(),
+  ]);
+  connectSSE();
+
+  // Refresh static data every 30s
+  setInterval(() => {
+    loadStats();
+    loadHistory();
+    loadCollections();
+    loadRelayStats();
+    loadMissed();
+  }, 30_000);
+}
+
+init();
+</script>
+</body>
+</html>

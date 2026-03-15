@@ -1,0 +1,28 @@
+{
+  "name": "nft-sniper-bot",
+  "version": "1.0.0",
+  "description": "Telegram NFT Sniper Bot for OpenSea",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "ts-node src/index.ts"
+  },
+  "dependencies": {
+    "telegraf": "^4.16.3",
+    "@opensea/stream-js": "^1.0.0",
+    "ethers": "^6.11.1",
+    "axios": "^1.6.7",
+    "dotenv": "^16.4.5",
+    "node-cron": "^3.0.3",
+    "better-sqlite3": "^9.4.3",
+    "express": "^4.18.3"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.20",
+    "@types/better-sqlite3": "^7.6.8",
+    "@types/express": "^4.17.21",
+    "typescript": "^5.3.3",
+    "ts-node": "^10.9.2"
+  }
+}

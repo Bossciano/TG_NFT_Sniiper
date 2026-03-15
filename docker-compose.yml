@@ -1,0 +1,12 @@
+version: '3.8'
+
+services:
+  sniper:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+    volumes:
+      - ./logs:/app/logs
